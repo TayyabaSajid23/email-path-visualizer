@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Email Path Tracer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0B0F1A;
+  --navy2:#111827;
+  --navy3:#1C2333;
+  --navy4:#242E42;
+  --blue:#3B7DD8;
+  --blue-soft:#4E8FE8;
+  --teal:#1DB899;
+  --amber:#E09A2B;
+  --pink:#D4537E;
+  --purple:#7F77DD;
+  --coral:#D85A30;
+  --text:#E8EDF5;
+  --text2:#8E9AB5;
+  --text3:#5A677F;
+  --border:#2A3347;
+  --border2:#38445C;
+  --success:#1DB899;
+  --danger:#E24B4A;
+  --radius:10px;
+  --radius-lg:14px;
+}
+body{background:var(--navy);color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:14px;min-height:100vh}
+.app{display:grid;grid-template-columns:340px 1fr;min-height:100vh}
+
+/* LEFT PANEL */
+.sidebar{background:var(--navy2);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:28px 24px}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--blue) 0%,var(--teal) 100%);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2}
+.logo-text{font-size:15px;font-weight:600;letter-spacing:-0.3px}
+.logo-sub{font-size:11px;color:var(--text2);margin-top:1px}
+
+.section-label{font-size:10px;font-weight:600;letter-spacing:1.2px;color:var(--text3);text-transform:uppercase;margin-bottom:10px}
+textarea{width:100%;height:200px;background:var(--navy3);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text);resize:vertical;line-height:1.6;transition:border-color 0.2s}
+textarea:focus{outline:none;border-color:var(--blue)}
+textarea::placeholder{color:var(--text3)}
+
+.btn-group{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.btn{padding:10px 16px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:all 0.15s}
+.btn:hover{background:var(--navy3)}
+.btn.primary{background:linear-gradient(135deg,var(--blue) 0%,#2F6DC4 100%);border-color:transparent;color:#fff;font-weight:600}
+.btn.primary:hover{background:linear-gradient(135deg,var(--blue-soft) 0%,var(--blue) 100%)}
+.btn.ghost{border:none;color:var(--text2);background:none;font-size:12px}
+.btn.ghost:hover{color:var(--text)}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+
+.divider{height:1px;background:var(--border);margin:20px 0}
+
+/* META */
+.meta-section{margin-top:4px}
+.meta-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border)}
+.meta-item:last-child{border-bottom:none}
+.meta-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.meta-icon svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+.meta-key{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:3px}
+.meta-val{font-size:13px;color:var(--text);word-break:break-all;line-height:1.4}
+
+/* RIGHT PANEL */
+.main{display:flex;flex-direction:column}
+.topbar{background:var(--navy2);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;justify-content:space-between}
+.topbar-title{font-size:13px;font-weight:500;color:var(--text2)}
+.badge{display:inline-flex;align-items:center;gap:5px;background:var(--navy3);border:1px solid var(--border2);border-radius:100px;padding:4px 10px;font-size:12px;color:var(--text2)}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:var(--teal)}
+
+.map-wrap{flex:0 0 340px;position:relative;background:var(--navy3)}
+#map{width:100%;height:340px}
+.map-overlay{position:absolute;top:14px;left:14px;background:rgba(11,15,26,0.85);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;font-size:12px;color:var(--text2);pointer-events:none}
+
+.hops-panel{flex:1;padding:24px 28px;overflow-y:auto}
+.hops-header{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.hops-header h2{font-size:14px;font-weight:600;color:var(--text)}
+.route-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:24px}
+.route-node{display:inline-flex;align-items:center;gap:6px;background:var(--navy3);border:1px solid var(--border);border-radius:var(--radius);padding:6px 12px;font-size:12px}
+.route-node .num{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0}
+.route-arrow{color:var(--text3);font-size:16px}
+
+.hop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.hop-card{background:var(--navy3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;transition:border-color 0.2s;position:relative;overflow:hidden}
+.hop-card:hover{border-color:var(--border2)}
+.hop-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.hop-num-badge{position:absolute;top:14px;right:14px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff}
+.hop-ip{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:500;color:var(--text);margin-bottom:6px;padding-right:36px}
+.hop-loc{font-size:12px;color:var(--text2);display:flex;align-items:center;gap:5px;margin-bottom:4px}
+.hop-isp{font-size:11px;color:var(--text3)}
+.hop-loc svg,
+.hop-isp svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+
+/* EMPTY / ERROR STATE */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text3);padding:48px}
+.empty-icon{width:56px;height:56px;background:var(--navy3);border:1px solid var(--border);border-radius:14px;display:flex;align-items:center;justify-content:center}
+.empty-icon svg{width:24px;height:24px;stroke:var(--text3);fill:none;stroke-width:1.5}
+.empty p{font-size:13px;text-align:center;max-width:220px;line-height:1.6}
+.error-banner{background:#3A1515;border:1px solid #5C2020;border-radius:var(--radius);padding:10px 14px;color:#F09595;font-size:13px;margin-top:10px;display:flex;align-items:center;gap:8px}
+.error-banner svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.loading-state{flex:1;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--text2)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin 0.8s linear infinite}
+
+/* Hop colors cycling */
+.c0::before,
+.c0 .hop-num-badge{background:#3B7DD8}
+.c1::before,
+.c1 .hop-num-badge{background:#1DB899}
+.c2::before,
+.c2 .hop-num-badge{background:#D4537E}
+.c3::before,
+.c3 .hop-num-badge{background:#7F77DD}
+.c4::before,
+.c4 .hop-num-badge{background:#E09A2B}
+.c5::before,
+.c5 .hop-num-badge{background:#D85A30}
+
+.c0{border-top-color:#3B7DD8}
+.c1{border-top-color:#1DB899}
+.c2{border-top-color:#D4537E}
+.c3{border-top-color:#7F77DD}
+.c4{border-top-color:#E09A2B}
+.c5{border-top-color:#D85A30}
+
+.rn0{background:#3B7DD8}.rn1{background:#1DB899}.rn2{background:#D4537E}.rn3{background:#7F77DD}.rn4{background:#E09A2B}.rn5{background:#D85A30}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M22 6L12 13 2 6"/><rect x="2" y="4" width="20" height="16" rx="2"/></svg>
+      </div>
+      <div>
+        <div class="logo-text">Email Path Tracer</div>
+        <div class="logo-sub">Geographic header analysis</div>
+      </div>
+    </div>
+
+    <div class="section-label">Raw headers</div>
+    <textarea id="headerInput" placeholder="Paste full email headers here…&#10;&#10;Received: from mail.google.com…&#10;From: …&#10;To: …&#10;Subject: …"></textarea>
+
+    <div id="errorBox" class="error-banner hidden">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="errorMsg"></span>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn primary" onclick="analyzeHeaders()">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 8 12 12 14 14"/></svg>
+        Trace Path
+      </button>
+      <div style="display:flex;gap:8px">
+        <button class="btn" style="flex:1" onclick="clearAll()">
+          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          Clear
+        </button>
+        <button class="btn ghost" onclick="loadSample()">Load sample</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="section-label">Email metadata</div>
+    <div class="meta-section" id="metaSection">
+      <div style="color:var(--text3);font-size:12px;padding:8px 0">Metadata will appear here after tracing.</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="mainArea">
+    <div class="topbar">
+      <span class="topbar-title">Path visualization</span>
+      <div class="badge"><div class="badge-dot"></div><span id="statusText">Awaiting headers</span></div>
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div class="empty" id="emptyState">
+      <div class="empty-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/><path d="M12 8v4l3 3"/></svg>
+      </div>
+      <p>Paste your raw email headers and click <strong>Trace Path</strong> to see the geographic route.</p>
+    </div>
+
+    <!-- LOADING -->
+    <div class="loading-state hidden" id="loadingState">
+      <div class="spinner"></div>
+      <span>Geolocating IP addresses…</span>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results" class="hidden" style="flex:1;display:flex;flex-direction:column">
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-overlay" id="mapOverlay"></div>
+      </div>
+      <div class="hops-panel">
+        <div class="hops-header">
+          <svg width="16" height="16" viewBox="0 0 24 24" stroke="var(--text2)" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+          <h2>Server hops</h2>
+        </div>
+        <div class="route-line" id="routeLine"></div>
+        <div class="hop-grid" id="hopGrid"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let map = null;
+const COLORS = ['#3B7DD8','#1DB899','#D4537E','#7F77DD','#E09A2B','#D85A30'];
+
+const SAMPLE_HEADERS = `Received: from mail-yw1-f201.google.com (mail-yw1-f201.google.com [209.85.128.201])
+        by mx.example.com (Postfix) with ESMTPS id A1B2C3D4E5
+        for <user@example.com>; Mon, 5 May 2025 10:23:45 +0000 (UTC)
+Received: from sender-smtp.fastmail.com ([66.111.4.30])
+        by mail-yw1-f201.google.com with ESMTP id x3si123456ywb.123.2025.05.05.03.23.44
+        for <user@example.com>; Mon, 05 May 2025 03:23:44 -0700 (PDT)
+Received: from [192.168.1.100] (unknown [84.247.62.1])
+        by sender-smtp.fastmail.com (Postfix) with ESMTPSA id FA1B2C3D
+        for <user@example.com>; Mon, 5 May 2025 10:23:43 +0000 (UTC)
+From: alice@fastmail.com
+To: user@example.com
+Subject: Hello from the other side
+Date: Mon, 5 May 2025 12:23:40 +0200
+Message-ID: <abc123@fastmail.com>`;
+
+function loadSample(){ document.getElementById('headerInput').value = SAMPLE_HEADERS; }
+
+function clearAll(){
+  document.getElementById('headerInput').value='';
+  document.getElementById('errorBox').classList.add('hidden');
+  document.getElementById('results').classList.add('hidden');
+  document.getElementById('emptyState').classList.remove('hidden');
+  document.getElementById('loadingState').classList.add('hidden');
+  document.getElementById('metaSection').innerHTML='<div style="color:var(--text3);font-size:12px;padding:8px 0">Metadata will appear here after tracing.</div>';
+  document.getElementById('statusText').textContent='Awaiting headers';
+  if(map){map.remove();map=null;}
+}
+
+function isPrivateIP(ip){
+  const p=ip.split('.').map(Number);
+  return p[0]===10||p[0]===127||(p[0]===172&&p[1]>=16&&p[1]<=31)||(p[0]===192&&p[1]===168)||(p[0]===169&&p[1]===254)||p[0]===0;
+}
+
+function parseHeaders(raw){
+  const unfolded=raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n').replace(/\n[ \t]+/g,' ');
+  const lines=unfolded.split('\n');
+  const ips=[];
+  for(const line of lines){
+    if(/^Received:/i.test(line)){
+      const found=[...line.matchAll(/\[(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\]/g)];
+      for(const m of found){
+        const ip=m[1];
+        if(!isPrivateIP(ip)&&!ips.includes(ip))ips.push(ip);
+      }
+    }
+  }
+  const fromM=unfolded.match(/^From:.*?([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/im);
+  const toM=unfolded.match(/^To:.*?([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/im);
+  const subM=unfolded.match(/^Subject:\s*(.+)/im);
+  const dateM=unfolded.match(/^Date:\s*(.+)/im);
+  return{ips,meta:{
+    from:fromM?fromM[1]:'Unknown',
+    to:toM?toM[1]:'Unknown',
+    subject:subM?subM[1].trim():'(no subject)',
+    date:dateM?dateM[1].trim():'Unknown'
+  }};
+}
+
+async function geoIP(ip){
+  try{
+    const r=await fetch(`https://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,lat,lon,isp,org`);
+    const d=await r.json();
+    if(d.status==='success')return{ip,country:d.country||'?',countryCode:d.countryCode||'',region:d.regionName||'',city:d.city||'',lat:d.lat,lon:d.lon,isp:d.isp||'',org:d.org||''};
+  }catch(e){}
+  return{ip,country:'Unknown',countryCode:'',region:'',city:'',lat:0,lon:0,isp:'',org:''};
+}
+
+function showError(msg){
+  document.getElementById('errorMsg').textContent=msg;
+  document.getElementById('errorBox').classList.remove('hidden');
+}
+
+async function analyzeHeaders(){
+  const raw=document.getElementById('headerInput').value.trim();
+  document.getElementById('errorBox').classList.add('hidden');
+  if(map){map.remove();map=null;}
+  if(!raw){showError('Please paste email headers first.');return;}
+  const{ips,meta}=parseHeaders(raw);
+  if(ips.length===0){showError('No public IPs found in Received: headers. Paste the full raw headers.');return;}
+
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('results').classList.add('hidden');
+  document.getElementById('loadingState').classList.remove('hidden');
+  document.getElementById('statusText').textContent='Geolocating…';
+
+  const hops=await Promise.all(ips.map(geoIP));
+  document.getElementById('loadingState').classList.add('hidden');
+
+  renderMeta(meta);
+  renderResults(hops);
+  document.getElementById('statusText').textContent=`${hops.length} hop${hops.length!==1?'s':''} traced`;
+  document.getElementById('results').classList.remove('hidden');
+}
+
+const META_ICONS={
+  from:`<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+  to:`<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2H4.18A2 2 0 0 1 2 19.92V4.08A2 2 0 0 1 4.18 2H8"/><polyline points="14 2 20 2 20 8"/><line x1="10" y1="14" x2="20" y2="2"/></svg>`,
+  subject:`<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
+  date:`<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`
+};
+const META_COLORS=['#3B7DD8','#1DB899','#7F77DD','#E09A2B'];
+
+function renderMeta(meta){
+  const fields=[
+    {key:'from',label:'From',val:meta.from},
+    {key:'to',label:'To',val:meta.to},
+    {key:'subject',label:'Subject',val:meta.subject},
+    {key:'date',label:'Date',val:meta.date}
+  ];
+  document.getElementById('metaSection').innerHTML=fields.map((f,i)=>`
+    <div class="meta-item">
+      <div class="meta-icon" style="background:${META_COLORS[i]}22;color:${META_COLORS[i]}">${META_ICONS[f.key]}</div>
+      <div>
+        <div class="meta-key">${f.label}</div>
+        <div class="meta-val">${escHtml(f.val)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function renderResults(hops){
+  // Route line
+  document.getElementById('routeLine').innerHTML=hops.map((h,i)=>`
+    ${i>0?'<span class="route-arrow">→</span>':''}
+    <div class="route-node">
+      <div class="num rn${i%6}" style="background:${COLORS[i%6]};color:#fff;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700">${i+1}</div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2)">${h.ip}</span>
+    </div>`).join('');
+
+  // Hop cards
+  document.getElementById('hopGrid').innerHTML=hops.map((h,i)=>`
+    <div class="hop-card c${i%6}">
+      <div class="hop-num-badge">${i+1}</div>
+      <div class="hop-ip">${escHtml(h.ip)}</div>
+      <div class="hop-loc">
+        <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        ${escHtml([h.city,h.region,h.country].filter(Boolean).join(', ')||'Unknown location')}
+      </div>
+      ${h.isp?`<div class="hop-isp">
+        <svg viewBox="0 0 24 24" style="display:inline;vertical-align:-1px"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        ${escHtml(h.isp)}
+      </div>`:''}
+    </div>`).join('');
+
+  renderMap(hops);
+}
+
+function renderMap(hops){
+  const valid=hops.filter(h=>h.lat&&h.lon&&!(h.lat===0&&h.lon===0));
+  const mapEl=document.getElementById('map');
+  if(valid.length===0){
+    mapEl.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text2);font-size:13px">No coordinates available.</div>';
+    return;
+  }
+  map=L.map('map',{zoomControl:true,attributionControl:false});
+  // Dark tile layer
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    maxZoom:18,subdomains:'abcd'
+  }).addTo(map);
+  L.control.attribution({prefix:'© CartoDB'}).addTo(map);
+
+  const latlngs=valid.map(h=>[h.lat,h.lon]);
+  L.polyline(latlngs,{color:'#3B7DD8',weight:2,opacity:0.7,dashArray:'8 5'}).addTo(map);
+
+  valid.forEach((h,i)=>{
+    const color=COLORS[i%COLORS.length];
+    const icon=L.divIcon({
+      html:`<div style="background:${color};color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:2px solid rgba(255,255,255,0.2);box-shadow:0 0 12px ${color}66">${i+1}</div>`,
+      className:'',iconSize:[28,28],iconAnchor:[14,14]
+    });
+    const loc=[h.city,h.country].filter(Boolean).join(', ');
+    L.marker([h.lat,h.lon],{icon}).addTo(map)
+      .bindPopup(`<div style="font-family:'Space Grotesk',sans-serif;font-size:12px;min-width:140px"><strong style="font-size:13px">Hop ${i+1}</strong><br/><span style="font-family:'JetBrains Mono',monospace;font-size:11px">${h.ip}</span><br/>${loc}<br/><span style="color:#888;font-size:11px">${h.isp}</span></div>`);
+  });
+
+  map.fitBounds(latlngs,{padding:[40,40]});
+
+  // Map overlay
+  document.getElementById('mapOverlay').innerHTML=
+    `<span style="color:var(--text2)">${valid.length} location${valid.length!==1?'s':''} plotted</span>`;
+}
+</script>
+</body>
+</html>

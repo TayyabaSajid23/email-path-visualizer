@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Email Header Path Visualizer</title>
+<style>
+:root{
+  --color-background-primary:#ffffff;--color-background-secondary:#f4f6fa;--color-background-tertiary:#e9edf4;--color-background-info:#e6f0fd;
+  --color-border-primary:#9aa5b8;--color-border-secondary:#c3cbd9;--color-border-tertiary:#dde2ec;--color-border-info:#7fb0ee;
+  --color-text-primary:#141a26;--color-text-secondary:#4b566b;--color-text-tertiary:#7a869b;
+  --border-radius-md:8px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --color-background-primary:#111827;--color-background-secondary:#1a2233;--color-background-tertiary:#0b0f1a;--color-background-info:#16294a;
+  --color-border-primary:#4a5873;--color-border-secondary:#38445c;--color-border-tertiary:#2a3347;--color-border-info:#3b7dd8;
+  --color-text-primary:#e8edf5;--color-text-secondary:#9aa6bd;--color-text-tertiary:#6b7890;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--color-background-tertiary);color:var(--color-text-primary);min-height:100vh}
+
+.app{display:grid;grid-template-columns:380px 1fr;min-height:100vh;gap:0}
+
+.sidebar{background:var(--color-background-primary);border-right:0.5px solid var(--color-border-tertiary);display:flex;flex-direction:column;overflow:hidden}
+
+.sidebar-header{padding:20px 20px 16px;border-bottom:0.5px solid var(--color-border-tertiary)}
+.logo{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.logo-icon{width:28px;height:28px;background:linear-gradient(135deg,#185FA5,#0C447C);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.logo h1{font-size:15px;font-weight:500;letter-spacing:-0.3px}
+.logo-sub{font-size:11px;color:var(--color-text-secondary);margin-top:2px}
+
+.sidebar-body{flex:1;overflow-y:auto;padding:16px}
+
+.input-section{margin-bottom:16px}
+.label{font-size:11px;font-weight:500;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;display:block}
+
+textarea{width:100%;height:180px;font-family:system-ui,monospace;font-size:11px;line-height:1.5;resize:vertical;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);padding:10px;background:var(--color-background-secondary);color:var(--color-text-primary);outline:none;transition:border-color .2s}
+textarea:focus{border-color:var(--color-border-primary)}
+textarea::placeholder{color:var(--color-text-tertiary)}
+
+.btn-row{display:flex;gap:8px;margin-top:10px}
+.btn{padding:8px 14px;border-radius:var(--border-radius-md);font-size:13px;font-weight:500;cursor:pointer;border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);transition:all .15s;flex:1;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{background:var(--color-background-secondary)}
+.btn.primary{background:#185FA5;color:#fff;border-color:#185FA5}
+.btn.primary:hover{background:#0C447C;border-color:#0C447C}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+.sample-btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chip{font-size:11px;padding:4px 10px;border-radius:20px;border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);cursor:pointer;color:var(--color-text-secondary);transition:all .15s}
+.chip:hover{border-color:var(--color-border-primary);color:var(--color-text-primary)}
+
+.divider{height:0.5px;background:var(--color-border-tertiary);margin:14px 0}
+
+.hop-list{display:flex;flex-direction:column;gap:6px}
+.hop-card{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:10px 12px;background:var(--color-background-secondary);cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.hop-card:hover,.hop-card.active{border-color:var(--color-border-info);background:var(--color-background-info)}
+.hop-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--hop-color,#888)}
+.hop-header{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.hop-num{width:18px;height:18px;border-radius:50%;background:var(--hop-color,#888);color:#fff;font-size:10px;font-weight:500;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.hop-ip{font-size:12px;font-weight:500;font-family:monospace;flex:1}
+.hop-flag{font-size:14px}
+.hop-loc{font-size:11px;color:var(--color-text-secondary);margin-left:26px}
+.hop-delay{font-size:11px;color:var(--color-text-tertiary);margin-left:26px;margin-top:2px}
+.hop-by{font-size:10px;color:var(--color-text-tertiary);margin-left:26px;margin-top:2px;word-break:break-all}
+
+.status-bar{padding:10px 16px;border-top:0.5px solid var(--color-border-tertiary);font-size:11px;color:var(--color-text-secondary);display:flex;align-items:center;gap:6px;min-height:36px}
+.dot{width:6px;height:6px;border-radius:50%;background:#888;flex-shrink:0}
+.dot.ok{background:#1D9E75}
+.dot.err{background:#E24B4A}
+.dot.loading{background:#EF9F27;animation:pulse .8s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.main-panel{display:flex;flex-direction:column;background:var(--color-background-tertiary)}
+
+.map-header{padding:14px 20px;background:var(--color-background-primary);border-bottom:0.5px solid var(--color-border-tertiary);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.map-title{font-size:13px;font-weight:500;flex:1}
+.stats-pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:11px;padding:3px 10px;border-radius:20px;border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);color:var(--color-text-secondary)}
+.pill span{color:var(--color-text-primary);font-weight:500}
+
+#map-canvas{flex:1;position:relative;overflow:hidden;min-height:400px}
+#worldMap{width:100%;height:100%;display:block}
+
+.info-panel{background:var(--color-background-primary);border-top:0.5px solid var(--color-border-tertiary);padding:16px 20px;display:none}
+.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.info-item .i-label{font-size:10px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:3px}
+.info-item .i-val{font-size:13px;font-weight:500;word-break:break-word}
+
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;opacity:.4}
+.empty-icon{font-size:48px}
+.empty-text{font-size:13px;font-weight:500;text-align:center;max-width:200px;line-height:1.5}
+
+@media(max-width:680px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  #map-canvas{min-height:300px}
+}
+
+.tooltip{position:absolute;background:var(--color-background-primary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);padding:8px 12px;font-size:11px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:10;max-width:200px;line-height:1.6;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+
+.loading-overlay{position:absolute;inset:0;background:var(--color-background-tertiary);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:5}
+.spinner{width:28px;height:28px;border:2px solid var(--color-border-secondary);border-top-color:#185FA5;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:13px;color:var(--color-text-secondary)}
+</style>
+</head>
+<body>
+<h2 class="sr-only">Email Header Path Visualizer — OSINT tool that parses email headers and maps geographic routing hops</h2>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="#fff" stroke-width="1.2"/><path d="M2 8h12M8 2c-2 2-3 4-3 6s1 4 3 6M8 2c2 2 3 4 3 6s-1 4-3 6" stroke="#fff" stroke-width="1.2"/></svg>
+        </div>
+        <h1>Email Path Visualizer</h1>
+      </div>
+      <div class="logo-sub">OSINT · Forensic Header Analysis</div>
+    </div>
+    <div class="sidebar-body">
+      <div class="input-section">
+        <span class="label">Paste Email Headers</span>
+        <textarea id="headerInput" placeholder="Received: from mail.example.com (mail.example.com [203.0.113.5])&#10;  by mx.google.com with ESMTP...&#10;Received: from sender.domain.com ([198.51.100.42])&#10;  by mail.example.com...&#10;X-Originating-IP: 192.0.2.1&#10;From: sender@example.com&#10;To: recipient@gmail.com&#10;Date: Mon, 1 Jan 2024 12:00:00 +0000"></textarea>
+        <div class="btn-row">
+          <button class="btn" onclick="clearAll()">Clear</button>
+          <button class="btn primary" id="analyzeBtn" onclick="analyzeHeaders()">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M9.5 9.5L12.5 12.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            Analyze & Map
+          </button>
+        </div>
+      </div>
+
+      <div class="sample-btns">
+        <span class="chip" onclick="loadSample(1)">📧 Spam sample</span>
+        <span class="chip" onclick="loadSample(2)">🔍 Multi-hop</span>
+        <span class="chip" onclick="loadSample(3)">🌍 Global route</span>
+      </div>
+
+      <div class="divider"></div>
+      <span class="label">Routing Hops</span>
+      <div class="hop-list" id="hopList">
+        <div style="font-size:12px;color:var(--color-text-tertiary);text-align:center;padding:20px 0">Paste headers above and click Analyze</div>
+      </div>
+    </div>
+    <div class="status-bar">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">Ready — paste email headers to begin</span>
+    </div>
+  </div>
+
+  <div class="main-panel">
+    <div class="map-header">
+      <span class="map-title" id="mapTitle">Email Route Map</span>
+      <div class="stats-pills" id="statsPills"></div>
+    </div>
+
+    <div id="map-canvas">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">🗺️</div>
+        <div class="empty-text">Analyze headers to see the geographic email path</div>
+      </div>
+      <svg id="worldMap" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" style="display:none"></svg>
+      <div class="loading-overlay" id="loadingOverlay" style="display:none">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Resolving geo-IP locations…</div>
+      </div>
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+      <div class="info-grid" id="infoGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const HOP_COLORS = ['#185FA5','#1D9E75','#EF9F27','#E24B4A','#7F77DD','#D4537E','#639922'];
+const COUNTRY_FLAGS = {
+  'US':'🇺🇸','GB':'🇬🇧','DE':'🇩🇪','FR':'🇫🇷','JP':'🇯🇵','CN':'🇨🇳','RU':'🇷🇺','CA':'🇨🇦','AU':'🇦🇺',
+  'BR':'🇧🇷','IN':'🇮🇳','NL':'🇳🇱','SG':'🇸🇬','HK':'🇭🇰','SE':'🇸🇪','NO':'🇳🇴','CH':'🇨🇭','PL':'🇵🇱',
+  'UA':'🇺🇦','IT':'🇮🇹','ES':'🇪🇸','KR':'🇰🇷','TR':'🇹🇷','MX':'🇲🇽','ZA':'🇿🇦','PK':'🇵🇰','NG':'🇳🇬'
+};
+
+const SAMPLES = {
+  1:`Received: from spam-relay.ru (spam-relay.ru [185.220.101.42])
+  by inbound.protection.outlook.com (Microsoft Exchange) with SMTP;
+  Mon, 15 Jan 2024 08:23:11 +0000
+Received: from compromised-host.cn ([223.72.45.18])
+  by spam-relay.ru (Postfix) with ESMTP id A4F2B;
+  Mon, 15 Jan 2024 11:22:58 +0300
+X-Originating-IP: 45.142.212.100
+X-Mailer: Microsoft Outlook 16.0
+From: "Bank Security" <security@trusted-bank-verify.com>
+To: victim@example.com
+Date: Mon, 15 Jan 2024 08:23:00 +0000
+Subject: Urgent: Account Verification Required`,
+
+  2:`Received: from mail.google.com (mail-sor-f41.google.com [209.85.220.41])
+  by mx1.mailbox.org (Postfix) with ESMTPS id 3C4D1;
+  Wed, 20 Mar 2024 14:55:32 +0100
+Received: from forwarding.company.de ([217.72.193.100])
+  by mail.google.com with ESMTP;
+  Wed, 20 Mar 2024 13:55:29 +0000
+Received: from internal.office.company.de ([192.168.1.10])
+  by forwarding.company.de (Postfix);
+  Wed, 20 Mar 2024 14:55:20 +0100
+X-Originating-IP: 213.239.218.200
+From: colleague@company.de
+To: partner@mailbox.org
+Date: Wed, 20 Mar 2024 14:55:18 +0100`,
+
+  3:`Received: from sg-relay.amazonaws.com (ec2-13-228-100-50.ap-southeast-1.compute.amazonaws.com [13.228.100.50])
+  by mail.recipient.com (Postfix) with ESMTPS;
+  Fri, 22 Nov 2024 03:12:44 +0000
+Received: from jp-smtp.sendgrid.net ([167.89.118.75])
+  by sg-relay.amazonaws.com (Amazon SES) with SMTP;
+  Fri, 22 Nov 2024 03:12:39 +0000
+Received: from app-server.startup.us ([104.21.14.201])
+  by jp-smtp.sendgrid.net;
+  Fri, 22 Nov 2024 03:12:33 +0000
+X-Originating-IP: 8.8.8.8
+From: notifications@startup.us
+To: user@recipient.com
+Date: Fri, 22 Nov 2024 03:12:30 +0000`
+};
+
+let hops = [], selectedHop = null, mapReady = false;
+
+function loadSample(n) {
+  document.getElementById('headerInput').value = SAMPLES[n];
+  analyzeHeaders();
+}
+
+function clearAll() {
+  document.getElementById('headerInput').value = '';
+  document.getElementById('hopList').innerHTML = '<div style="font-size:12px;color:var(--color-text-tertiary);text-align:center;padding:20px 0">Paste headers above and click Analyze</div>';
+  document.getElementById('worldMap').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('infoPanel').style.display = 'none';
+  document.getElementById('statsPills').innerHTML = '';
+  document.getElementById('mapTitle').textContent = 'Email Route Map';
+  setStatus('', 'Ready — paste email headers to begin');
+  hops = [];
+}
+
+function setStatus(type, text) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'dot' + (type ? ' ' + type : '');
+  document.getElementById('statusText').textContent = text;
+}
+
+function extractIPs(text) {
+  const results = [];
+  const lines = text.split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    let line = lines[i].trim();
+    if (line.toLowerCase().startsWith('received:')) {
+      let full = line;
+      while (i + 1 < lines.length && (lines[i+1].startsWith(' ') || lines[i+1].startsWith('\t'))) {
+        i++;
+        full += ' ' + lines[i].trim();
+      }
+      const ipMatch = full.match(/\[(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\]/g);
+      const byMatch = full.match(/by\s+([^\s(]+)/i);
+      const fromMatch = full.match(/from\s+([^\s(]+)/i);
+      if (ipMatch) {
+        const publicIPs = ipMatch.map(m => m.slice(1,-1)).filter(ip => !isPrivate(ip));
+        publicIPs.forEach(ip => {
+          const existing = results.find(r => r.ip === ip);
+          if (!existing) {
+            results.push({
+              ip,
+              by: byMatch ? byMatch[1] : '',
+              from: fromMatch ? fromMatch[1] : '',
+              rawLine: full.substring(0, 120)
+            });
+          }
+        });
+      }
+    }
+    if (line.toLowerCase().startsWith('x-originating-ip:')) {
+      const ipMatch = line.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/);
+      if (ipMatch && !isPrivate(ipMatch[1])) {
+        const ip = ipMatch[1];
+        if (!results.find(r => r.ip === ip)) {
+          results.unshift({ ip, by: 'Originating Client', from: '', rawLine: line, isOrigin: true });
+        }
+      }
+    }
+    i++;
+  }
+  return results.reverse();
+}
+
+function isPrivate(ip) {
+  const parts = ip.split('.').map(Number);
+  if (parts[0] === 10) return true;
+  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+  if (parts[0] === 192 && parts[1] === 168) return true;
+  if (parts[0] === 127) return true;
+  if (parts[0] === 0) return true;
+  return false;
+}
+
+async function geoIP(ip) {
+  try {
+    const r = await fetch(`https://ip-api.com/json/${ip}?fields=status,country,countryCode,regionName,city,lat,lon,isp,org,as`);
+    const d = await r.json();
+    if (d.status === 'success') return d;
+  } catch(e) {}
+  return null;
+}
+
+async function analyzeHeaders() {
+  const raw = document.getElementById('headerInput').value.trim();
+  if (!raw) return;
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('loadingOverlay').style.display = 'flex';
+  document.getElementById('worldMap').style.display = 'none';
+  setStatus('loading', 'Parsing headers…');
+
+  const extracted = extractIPs(raw);
+  if (!extracted.length) {
+    document.getElementById('loadingOverlay').style.display = 'none';
+    document.getElementById('emptyState').style.display = 'flex';
+    setStatus('err', 'No public IPs found in headers');
+    document.getElementById('analyzeBtn').disabled = false;
+    return;
+  }
+
+  document.getElementById('loadingText').textContent = `Resolving ${extracted.length} IP location${extracted.length > 1 ? 's' : ''}…`;
+  setStatus('loading', `Querying geo-IP for ${extracted.length} addresses…`);
+
+  const geoResults = [];
+  for (let i = 0; i < extracted.length; i++) {
+    const hop = extracted[i];
+    document.getElementById('loadingText').textContent = `Resolving ${hop.ip} (${i+1}/${extracted.length})…`;
+    const geo = await geoIP(hop.ip);
+    if (geo) {
+      geoResults.push({ ...hop, geo, color: HOP_COLORS[i % HOP_COLORS.length], index: i + 1 });
+    } else {
+      geoResults.push({ ...hop, geo: null, color: HOP_COLORS[i % HOP_COLORS.length], index: i + 1 });
+    }
+    await new Promise(r => setTimeout(r, 150));
+  }
+
+  hops = geoResults;
+  document.getElementById('loadingOverlay').style.display = 'none';
+  renderHopList();
+  drawMap();
+  updateStats();
+  setStatus('ok', `Mapped ${hops.length} hop${hops.length > 1 ? 's' : ''} across ${new Set(hops.filter(h=>h.geo).map(h=>h.geo.countryCode)).size} countries`);
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+function renderHopList() {
+  const list = document.getElementById('hopList');
+  if (!hops.length) { list.innerHTML = '<div style="font-size:12px;color:var(--color-text-tertiary)">No hops found</div>'; return; }
+  list.innerHTML = hops.map((h, i) => {
+    const flag = h.geo ? (COUNTRY_FLAGS[h.geo.countryCode] || '🌐') : '❓';
+    const loc = h.geo ? `${h.geo.city}, ${h.geo.country}` : 'Unknown location';
+    const isp = h.geo ? h.geo.isp || h.geo.org || '' : '';
+    return `<div class="hop-card" id="hop-card-${i}" style="--hop-color:${h.color}" onclick="selectHop(${i})">
+      <div class="hop-header">
+        <div class="hop-num" style="background:${h.color}">${h.index}</div>
+        <div class="hop-ip">${h.ip}</div>
+        <div class="hop-flag">${flag}</div>
+      </div>
+      <div class="hop-loc">${loc}</div>
+      ${isp ? `<div class="hop-by">${isp}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  const countries = new Set(hops.filter(h=>h.geo).map(h=>h.geo.countryCode));
+  const isps = new Set(hops.filter(h=>h.geo&&h.geo.isp).map(h=>h.geo.isp));
+  document.getElementById('statsPills').innerHTML = `
+    <div class="pill"><span>${hops.length}</span> hops</div>
+    <div class="pill"><span>${countries.size}</span> countries</div>
+    <div class="pill"><span>${isps.size}</span> unique ISPs</div>
+  `;
+  document.getElementById('mapTitle').textContent = `Email Route: ${hops.length} Hops Traced`;
+}
+
+function selectHop(i) {
+  selectedHop = i;
+  document.querySelectorAll('.hop-card').forEach((c,idx) => c.classList.toggle('active', idx === i));
+  const h = hops[i];
+  if (!h.geo) return;
+  const panel = document.getElementById('infoPanel');
+  panel.style.display = 'block';
+  document.getElementById('infoGrid').innerHTML = `
+    <div class="info-item"><div class="i-label">IP Address</div><div class="i-val" style="font-family:monospace">${h.ip}</div></div>
+    <div class="info-item"><div class="i-label">Location</div><div class="i-val">${h.geo.city}, ${h.geo.regionName}</div></div>
+    <div class="info-item"><div class="i-label">Country</div><div class="i-val">${COUNTRY_FLAGS[h.geo.countryCode]||'🌐'} ${h.geo.country}</div></div>
+    <div class="info-item"><div class="i-label">ISP / Org</div><div class="i-val">${h.geo.isp||h.geo.org||'—'}</div></div>
+    <div class="info-item"><div class="i-label">Coordinates</div><div class="i-val" style="font-family:monospace">${h.geo.lat.toFixed(4)}, ${h.geo.lon.toFixed(4)}</div></div>
+    <div class="info-item"><div class="i-label">AS Info</div><div class="i-val">${h.geo.as||'—'}</div></div>
+  `;
+  highlightMapDot(i);
+}
+
+function lonToX(lon) { return ((lon + 180) / 360) * 1000; }
+function latToY(lat) { return ((90 - lat) / 180) * 500; }
+
+function drawMap() {
+  const svg = document.getElementById('worldMap');
+  svg.style.display = 'block';
+  svg.innerHTML = WORLD_SVG_PATHS;
+
+  const validHops = hops.filter(h => h.geo);
+  if (!validHops.length) return;
+
+  // Draw connection arcs
+  for (let i = 0; i < validHops.length - 1; i++) {
+    const a = validHops[i], b = validHops[i+1];
+    const x1 = lonToX(a.geo.lon), y1 = latToY(a.geo.lat);
+    const x2 = lonToX(b.geo.lon), y2 = latToY(b.geo.lat);
+    const mx = (x1+x2)/2, my = Math.min(y1,y2) - Math.abs(x2-x1)*0.15 - 20;
+
+    const arc = document.createElementNS('http://www.w3.org/2000/svg','path');
+    arc.setAttribute('d', `M${x1},${y1} Q${mx},${my} ${x2},${y2}`);
+    arc.setAttribute('fill','none');
+    arc.setAttribute('stroke', a.color);
+    arc.setAttribute('stroke-width','1.5');
+    arc.setAttribute('stroke-dasharray','5 3');
+    arc.setAttribute('opacity','0.7');
+    arc.style.strokeDashoffset = '0';
+    svg.appendChild(arc);
+
+    // Animated travel dot
+    const traveler = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    traveler.setAttribute('r','3');
+    traveler.setAttribute('fill', a.color);
+    traveler.setAttribute('opacity','0.9');
+    const anim = document.createElementNS('http://www.w3.org/2000/svg','animateMotion');
+    anim.setAttribute('dur', `${2 + i*0.4}s`);
+    anim.setAttribute('repeatCount','indefinite');
+    anim.setAttribute('path', `M${x1},${y1} Q${mx},${my} ${x2},${y2}`);
+    traveler.appendChild(anim);
+    svg.appendChild(traveler);
+  }
+
+  // Draw dots
+  validHops.forEach((h, idx) => {
+    const x = lonToX(h.geo.lon), y = latToY(h.geo.lat);
+
+    const outerRing = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    outerRing.setAttribute('cx',x); outerRing.setAttribute('cy',y); outerRing.setAttribute('r','10');
+    outerRing.setAttribute('fill',h.color); outerRing.setAttribute('opacity','0.2');
+    svg.appendChild(outerRing);
+
+    const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('cx',x); dot.setAttribute('cy',y); dot.setAttribute('r','6');
+    dot.setAttribute('fill',h.color); dot.setAttribute('stroke','#fff');
+    dot.setAttribute('stroke-width','1.5'); dot.setAttribute('cursor','pointer');
+    dot.setAttribute('id',`map-dot-${idx}`);
+    dot.addEventListener('mouseenter', e => showTooltip(e, h));
+    dot.addEventListener('mouseleave', hideTooltip);
+    dot.addEventListener('click', () => selectHop(hops.indexOf(h)));
+    svg.appendChild(dot);
+
+    const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+    label.setAttribute('x',x); label.setAttribute('y',y+1);
+    label.setAttribute('text-anchor','middle'); label.setAttribute('dominant-baseline','central');
+    label.setAttribute('fill','#fff'); label.setAttribute('font-size','7');
+    label.setAttribute('font-weight','700'); label.setAttribute('pointer-events','none');
+    label.textContent = h.index;
+    svg.appendChild(label);
+  });
+}
+
+function highlightMapDot(i) {
+  document.querySelectorAll('[id^="map-dot-"]').forEach((d,idx) => {
+    d.setAttribute('r', idx === i ? '9' : '6');
+    d.setAttribute('stroke-width', idx === i ? '2.5' : '1.5');
+  });
+}
+
+function showTooltip(e, h) {
+  const tip = document.getElementById('tooltip');
+  const flag = h.geo ? (COUNTRY_FLAGS[h.geo.countryCode]||'🌐') : '❓';
+  tip.innerHTML = `<strong>Hop ${h.index}: ${h.ip}</strong><br>${flag} ${h.geo ? `${h.geo.city}, ${h.geo.country}` : 'Unknown'}<br>${h.geo ? (h.geo.isp||h.geo.org||'') : ''}`;
+  tip.style.opacity = '1';
+
+  const rect = document.getElementById('map-canvas').getBoundingClientRect();
+  let left = e.clientX - rect.left + 12, top = e.clientY - rect.top - 8;
+  if (left + 200 > rect.width) left -= 220;
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+function hideTooltip() { document.getElementById('tooltip').style.opacity = '0'; }
+
+// Minimal world map SVG paths (simplified continents)
+const WORLD_SVG_PATHS = `
+<defs>
+  <style>
+    .land{fill:#E8E6DF;stroke:#CDCBC3;stroke-width:0.5}
+    @media(prefers-color-scheme:dark){.land{fill:#2C2C2A;stroke:#444441}}
+  </style>
+</defs>
+<rect width="1000" height="500" fill="var(--color-background-secondary)" rx="4"/>
+<!-- North America -->
+<path class="land" d="M100,60 L160,50 L220,55 L240,80 L230,110 L210,130 L190,160 L170,180 L160,210 L140,230 L120,220 L100,200 L90,170 L80,140 L75,110 L80,80 Z"/>
+<path class="land" d="M80,80 L100,60 L80,40 L60,45 L55,60 L65,75 Z"/>
+<!-- Greenland -->
+<path class="land" d="M230,20 L270,15 L290,25 L280,45 L260,50 L240,45 L225,35 Z"/>
+<!-- South America -->
+<path class="land" d="M170,255 L200,245 L220,260 L225,290 L220,320 L210,350 L195,380 L175,395 L160,385 L150,360 L148,330 L155,300 L160,270 Z"/>
+<!-- Europe -->
+<path class="land" d="M420,60 L460,55 L490,65 L500,80 L490,100 L470,110 L450,115 L430,105 L415,90 L410,75 Z"/>
+<path class="land" d="M450,70 L470,65 L480,75 L475,85 L460,88 L450,80 Z"/>
+<!-- Africa -->
+<path class="land" d="M430,150 L480,140 L510,155 L520,185 L515,220 L505,260 L490,300 L465,330 L445,320 L425,295 L415,260 L410,225 L415,190 L420,165 Z"/>
+<!-- Asia (simplified) -->
+<path class="land" d="M510,55 L600,45 L680,50 L740,60 L780,75 L790,100 L770,120 L740,130 L700,135 L660,130 L620,125 L580,120 L550,110 L520,100 L505,80 Z"/>
+<path class="land" d="M600,130 L650,125 L700,130 L730,150 L720,180 L700,195 L660,195 L630,185 L605,165 L595,145 Z"/>
+<!-- Southeast Asia -->
+<path class="land" d="M700,175 L740,165 L770,175 L780,195 L760,210 L730,215 L705,205 Z"/>
+<path class="land" d="M750,190 L780,185 L800,195 L795,215 L770,220 L748,210 Z"/>
+<!-- Australia -->
+<path class="land" d="M740,290 L800,275 L840,280 L860,300 L855,330 L835,355 L800,365 L765,355 L745,330 L735,305 Z"/>
+<!-- Japan -->
+<path class="land" d="M798,90 L812,85 L820,95 L815,110 L800,115 L792,105 Z"/>
+<!-- UK -->
+<path class="land" d="M415,70 L425,65 L432,73 L428,82 L418,83 L412,76 Z"/>
+<!-- Indonesia/Philippines rough -->
+<path class="land" d="M770,230 L800,225 L820,235 L818,250 L795,255 L772,248 Z"/>
+`;
+</script>
+</body>
+</html>
